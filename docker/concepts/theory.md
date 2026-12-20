@@ -390,7 +390,7 @@ Private Cloud: 같은 조직 내에 속해있는 회사에만 서버를 만들�
 
 4. DevOps 및 CI/CD: 배포 자동화 및 빠르게 릴리즈 수행. 변경사항 빠르게 반영
 
-참고: 문법: [12factor](https://12factor.net/ko/)
+참고: [12factor](https://12factor.net/ko/)
 
 ### MSA
 
@@ -412,3 +412,97 @@ Private Cloud: 같은 조직 내에 속해있는 회사에만 서버를 만들�
 | **기술 스택**   | 일반적으로 하나의 스택                                 | 서비스별 다양한 스택 가능                                          |
 | **유지보수**    | 전체 소스코드가 유기적으로 연결 => 전체 코드 이해 필요 | 각각의 서비스가 독립적으로 동작 => 각 서비스 별로 개발 및 유지보수 |
 | **복잡성**      | 낮음                                                   | 서비스 간 통신, 데이터 일관성 유지 등<br>복잡성 매우 높음          |
+
+## Leafy 애플리케이션 구성
+
+### Leafy 애플리케이션 아키텍처
+
+![leafy_architecture](./part5/leafy_architecture.png)
+
+### Leafy 애플리케이션 접속
+
+1. 세 가지 종류의 컨테이너 실행
+2. 프론트엔드 웹 서버로 접속해서 파일 다운로드 -> 파일을 브라우저로 출력
+3. 부라우저를 출력할 때 필요한 데이터들을 백엔드 애플리케이션 API 요청으로 불러옴
+4. 백엔드 애플리케이션은 데이터를 불러오는 요청 받으면 PostgreSQL로 조회 요청
+5. 실제로 저장되어 있는 데이터를 불러오고 사용자에게 JSON 응답으로 제공
+
+## PostgreSQL 컨테이너 구성
+
+### 사용자 커스터마이징 데이터베이스 구성
+
+![custom](./part5/custom.png)
+
+- PostgreSQL: 데이터를 저장하고 조회할 수 있는 데이터베이스 서버
+
+1. OS 구성 및 PostgreSQL 설치<br>
+   => Postgres 13 버전으로 베이스 이미지 사용
+2. 환경설정 파일 작성<br>
+   => ETC의 PostgreSQL의 custom.conf 복사. 서버를 실행할 때 해당 설정파일 사용하도록 지정<br>
+   => 서버 설정을 변경하기 위해 설정파일 변경
+3. SQL문 작성<br>
+   => DB 서버의 초기 데이터 세팅을 위한 SQL문 실행 -> 테이블 생성 및 데이터 삽입<br>
+   => 빌드 컨텍스트에 실행하고 싶은 SQL문 작성<br>
+   => SQL문을 Postgres 이미지 안에 docker-entrypoint-initdb.d 폴더에 넣어 자동으로 실행
+4. 데이터베이스 실행<br>
+   => 컨테이너 실행 시, Postgres 실행을 위한 CMD 지정 <br>
+   => `-c` 옵션을 통해 config 파일을 etc/postgresql/custom.conf 로 지정
+
+## Spring Boot 백엔드 컨테이너 구성
+
+### 백엔드 Spring Boot Application 구성
+
+![docker_backend](./part5/docker_backend.png)
+
+1. OS 구성 및 Java Runtime 설치<br>
+   => 자바로 개발된 소스코드 => jar, war 라는 파일로 프로그램 빌드 가능<br>
+   => jar, war 파일 실행은 OS에 Java Runtime이 설치되어 있어야 함
+
+2. 빌드 도구 설치<br>
+   => 소스코드를 애플리케이션으로 빌드하려면 Maven 또는 Gradle 이라는 빌드 프로그램 필요
+
+3. 소스코드 다운로드
+4. 의존성 라이브러리 설치 및 빌드<br>
+   => 소스코드를 `gradle clean build` 라는 명령으로 애플리케이션 빌드 -> 빌드가 완료되면 jar 파일 생헝
+
+5. 애플리케이션 실행<br>
+   => 애플리케이션을 실행할 때 Java 명령과 jar 파일의 경로를 지정해서 애플리케이션 실행
+
+## Vue.js 프론트엔드 컨테이너 구성
+
+### 프론트엔드 빌드 프로세스
+
+![docker_frontend](./part5/docker_frontend.png)
+
+- 프론트엔드 소스코드는 HTML, JavaScript, CSS 같은 파일들로 결과물 빌드 가능
+- 빌드한 파일들은 루트 디렉토리에 dist 라는 폴더에 만들어짐
+- 파일들을 Nginx와 같은 웹 서버의 특정 경로에 업로드하면 클라이언트가 브라우저를 통해 웹 서버에 접속했을 때, 개발자가 개발한 웹 페이지에서 응답 가능
+
+### 프론트엔드 Vue.js WebServer 구성
+
+![docker_frontend_architecture](./part5/docker_frontend_architecture.png)
+
+1. OS 구성 및 Nginx 웹 서버 설치<br>
+   => OS에 Nginx 웹 서버가 설치되어야 함
+
+2. 빌드 도구 설치<br>
+   => 소스코드를 빌드하기 위한 Node.js와 npm 설치
+
+3. 소스코드 다운로드<br>
+   => 소스코드를 `git clone`으로 다운로드
+
+4. 의존성 라이브러리들 설치 및 빌드<br>
+   => 소스코드가 참조하는 외부 라이브러리들 다운로드<br>
+   => npm run build = dist 라는 폴더에 결과파일 생성
+
+5. 빌드 결과 폴더를 /usr/share/nginx/html 폴더로 복사
+
+6. 웹 서버 실행
+
+### 프론트엔드 멀티 스테이지 빌드
+
+- 프론트엔드 애플리케이션도 멀티 스테이지 빌드 기술 활용 => 불필요한 파일 크기 최소화
+- 빌드 스테이지 => 빌드 과정을 Node 14 이미지에서 실행
+- 실행 스테이지 => 결과 파일인 dist 디렉터리만 실행 이미지인 Nginx로 복사
+
+---
