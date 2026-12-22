@@ -653,3 +653,61 @@ SDN(Software Defined Network): 논리적으로 네트워크 환경을 구성하�
 - 컨테이너 1개 당 Host 머신에 가상 Veth 인터페이스 1개 생성
 - Docker가 iptables의 규칙을 수정하여 Veth 인터페이스의 트래픽 제어
 - Docker는 컨테이너가 생성되거나 삭제될 때마다 Host OS의 IP Tables 규칙 업데이트
+
+## 도커 가상 네트워크 (2)
+
+### 가상 네트워크와 포트 포워딩
+
+![virtual_network_port_forwading](./part6/virtual_network_port_forwading.png)
+
+- NAT는 가상 네트워크가 알아서 설정하며 내부 컨테이너는 바깥 쪽의 외부 망을 통해 다른 서버로 접근
+- 포트 포워딩을 사용하면 컨테이너 간 통신 뿐만 아니라 컨테이너가 소속된 Host OS의 네트워크에서도 컨테이너로 접근 가능
+
+### 가상 네트워크와 포트 포워딩
+
+![virture_network_dns_architecture](./part6/virture_network_dns_architecture.png)
+
+- Docker는 컨테이너들이 기본적으로 사용할 수 있는 DNS 서버 제공
+- DNS 서버에는 IP 주소와 도메인 명 저장<br>
+  => 도메인은 컨테이너 이름으로 자동 저장
+- DNS 서버는 외부 DNS 서버와 연동되어 있어 컨테이너는 구글 같은 외부 도메인 사용 가능
+- 기본으로 생성되는 브릿지 네트워크는 DNS 기능을 제공하지 않음<br>
+  => 사용자가 직접 생성한 브릿지만 컨테이너 이름을 통해서 통신 가능
+- IP 주소가 바뀌어도 도메인 서버에 즉시 업데이트<br>
+  => 도메인 주소를 사용하면 IP 주소가 바뀌는 환경에서 다른 서버들이 영향을 받지 않고 연결에 일관적으로 이루어짐
+
+### Docker의 네트워크 드라이버
+
+- 브릿지 네트워크(Bridge): 도커 브릿지를 활용해 컨테이너간 통신, NAT 및 포트 포워딩 기술을 활용해 외부 통신 지원
+- 호스트 네트워크(Host): 호스트의 네트워크를 공유, 모든 컨테이너는 호스트 머신과 동일한 IP를 사용, Host의 포트 중복 불가능
+- 오버레이 네트워크(Overlay): Kubernetes에서 사용, 호스트 머신이 다수일 때 네트워크 관리 기술. 여러 개의 Host 머신을 하나의 네트워크처럼 동작하게 만듦
+- Macvlan 네트워크: 컨테이너에 MAC 주소를 할당하여 물리 네트워크 인터페이스에 직접 연결
+
+## Leafy 네트워크
+
+### Leafy 아키텍처와 네트워크
+
+`docker network create leafy-network` : "leafy-network" 라는 브릿지 네트워크 생성<br>
+=> 기본 네트워크에서 DNS 기능을 제공하지 않기 때문에 네트워크를 새롭게 제작
+
+```
+docker run -d --name leafy-postgres --network leafy-network devwikirepo/leafy-postgres:1.0.0
+docker run -d -p 8080:8080 -e DB_URL=leafy-postgres --network leafy-network --name leafy devwikirepo/leafy-backend:1.0.0
+docker run -d -p 80:80 --network leafy-network --name leafy-front devwikirepo/leafy-frontend:1.0.0
+```
+
+![network_backend_db](./part6/network_backend_db.png)
+
+=> IP 주소가 변경될 수 있기 때문에 Spring Boot 애플리케이션에서는 데이터베이스 서버에 접근할 때 서버의 도메인 사용<br>
+=> 컨테이너 IP가 바뀌면 해당 정보는 도커 내부의 DNS 서버에 자동으로 연동되고 IP가 변경되어도 도메인 명은 컨테이너 이름으로 고정
+
+### 네트워크 지도: leafy
+
+![network_map](./part6/network_map.png)
+
+- 총 3개의 컨테이너가 실행된 상태
+- 프론트엔드, 백엔드 애플리케이션만 포트 포워딩 설정
+- 포트 포워딩이 설정되지 않은 데이터베이스 컨테이너는 사용자의 PC에서 접근 불가
+- leafy와 leafy-frontend는 각각 PC IP의 80 포트와 8080 포트를 통해서 접근 가능<br>
+  => 외부에 접근이 필요한 컨테이너는 포트 포워딩을 통해 Host PC의 IP를 컨테이너와 연결<br>
+  => 데이터베이스와 같이 직접 연결할 필요가 없는 컨테이너는 포트 포워딩을 설정하지 않아 컨테이너끼리만 통신하도록 설정
