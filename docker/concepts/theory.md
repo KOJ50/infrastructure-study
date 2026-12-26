@@ -986,3 +986,38 @@ docker run -d -p 80:80 --network leafy-network --name leafy-front devwikirepo/le
 - 개발자 PC에 많은 라이브러리와 언어가 설치되지 않아 깔끔하게 유지 가능
 
 ---
+
+# Part 9. 도커 컴포즈(Docker Compose)
+
+## 도커 컴포즈(Docker Compose) 기본
+
+### Docker Compose
+
+![docer_compose](./part9/docer_compose.png)
+
+- Docker Compose는 여러 개의 컨테이너를 하나의 파일에 정의하고 복잡한 애플리케이션 구조를 파일로 관리<br>
+  (각 컨테이너는 하나의 파일 안에 모두 정의)
+- Docker Compose는 여러 개의 Docker 컨테이너들을 관리하는 도구
+- Docker Compose는 Docker desktop 설치 시 기본적으로 설치
+- 한번의 명령어로 여러 개의 컨테이너를 한번에 실행하거나 종료 가능<br>
+  => `docker compose up` = 모든 컨테이너와 네트워크 볼륨을 한꺼번에 실행<br>
+  => `docker compose down`= 모든 환경 종료
+- 로컬 개발환경에서 활용하기 편리
+
+### YAML
+
+![yaml](./part9/yaml.png)
+
+- Docker Compose를 통해 관리할 컨테이너(서비스)를 docker-compose.yml 파일에 정의
+- yml은 JSON과 같이 데이터를 작성하기 위한 양식. JSON과 유사하지만 간결하고 가독성이 더 좋음
+- JSON은 { }와 " ", 가 필수 / YAML은 띄어쓰기 기반으로 띄어쓰기와 - 로 정보 구분 및 객체 표현
+
+## Leafy 도커 컴포즈(Docker Compose)
+
+![leafy_docker_compose](./part9/leafy_docker_compose.png)
+
+- Docker Compose를 사용하면 Leafy 애플리케이션을 개발자 PC에 빠르게 구성 가능
+- 본인 개발 범위 이외의 나머지 모듈들을 빠르게 구성 가능
+- 외부 모듈을 개발하는 개발자는 PC에 소스 코드가 없어도 빠르게 환경 구동 가능
+
+---
